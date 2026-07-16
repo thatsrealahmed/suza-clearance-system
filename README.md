@@ -60,3 +60,13 @@ The main goal of this system is to reduce manual paperwork, improve transparency
 
 
 The system follows a three-layer architecture:
+Frontend
+|
+|
+REST API
+|
+|
+Spring Boot Backend
+|
+|
+PostgreSQL Database
