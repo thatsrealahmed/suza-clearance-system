@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SUZA Clearance - Departmental Panel</title>
+    <style>
+        body { font-family: Arial, sans-serif; background-color: #f4f7f6; padding: 20px; }
+        .container { max-width: 1000px; margin: 0 auto; background: white; padding: 25px; border-radius: 8px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); }
+        h2 { color: #0066cc; border-bottom: 2px solid #0066cc; padding-bottom: 10px; }
+        table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+        th, td { border: 1px solid #ddd; padding: 12px; text-align: left; }
+        th { background-color: #0066cc; color: white; }
+        .btn { padding: 6px 12px; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; }
+        .btn-approve { background-color: #28a745; color: white; margin-right: 5px; }
+        .btn-reject { background-color: #dc3545; color: white; }
+        select { padding: 8px; border-radius: 4px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>University Department Clearance Workspace</h2>
+    <div style="margin-bottom: 20px;">
+        <label><strong>Select Your Department:</strong> </label>
+        <select id="departmentSelect">
+            <option value="library">Library Office</option>
+            <option value="finance">Finance Office</option>
+            <option value="administration">Administration Office</option>
+        </select>
+    </div>
+
+    <table id="requestsTable">
+        <thead>
+            <tr>
+                <th>Student Name</th>
+                <th>Reg No</th>
+                <th>Programme</th>
+                <th>Department Status</th>
+                <th>Action</th>
+            </tr>
+        </thead>
+        <tbody id="tableBody">
+            </tbody>
+    </table>
+</div>
+
+<script>
+    const API_URL = "http://localhost:8080/api/clearance";
+
+    // Setup Event Listeners using querySelector
+    const departmentSelect = document.querySelector("#departmentSelect");
+    departmentSelect.addEventListener("change", loadRequests);
+
+    async function loadRequests() {
+        const department = departmentSelect.value;
+        const tbody = document.querySelector("#tableBody");
+        tbody.innerHTML = "<tr><td colspan='5'>Loading records...</td></tr>";
+
+        try {
+            const response = await fetch(API_URL);
+            if (response.ok) {
+                const requests = await response.json();
+                tbody.innerHTML = "";
+                
+                if (requests.length === 0) {
+                    tbody.innerHTML = "<tr><td colspan='5'>No clearance requests submitted yet.</td></tr>";
+                    return;
+                }
+
+                requests.forEach(req => {
+                    let deptStatus = "";
+                    if (department === "library") deptStatus = req.libraryStatus;
+                    else if (department === "finance") deptStatus = req.financeStatus;
+                    else if (department === "administration") deptStatus = req.administrationStatus;
+
+                    const tr = document.createElement("tr");
+                    tr.innerHTML = `
+                        <td>${req.studentName}</td>
+                        <td>${req.registrationNo}</td>
+                        <td>${req.programme}</td>
+                        <td><strong>${deptStatus}</strong></td>
+                        <td>
+                            <button class="btn btn-approve" data-id="${req.id}">Approve</button>
+                            <button class="btn btn-reject" data-id="${req.id}">Reject</button>
+                        </td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+
+                // Attach event handlers using dataset attributes
+                document.querySelectorAll(".btn-approve").forEach(button => {
+                    button.addEventListener("click", function() {
+                        const id = this.getAttribute("data-id");
+                        updateStatus(id, "APPROVED");
+                    });
+                });
+
+                document.querySelectorAll(".btn-reject").forEach(button => {
+                    button.addEventListener("click", function() {
+                        const id = this.getAttribute("data-id");
+                        const reason = prompt("Enter rejection comments/reason for the student:");
+                        if (reason) {
+                            updateStatus(id, "REJECTED", reason);
+                        }
+                    });
+                });
+            }
+        } catch (error) {
+            tbody.innerHTML = "<tr><td colspan='5' style='color:red;'>Error connecting to backend.</td></tr>";
+        }
+    }
+
+    async function updateStatus(id, status, comments = "") {
+        const department = departmentSelect.value;
+        let url = `${API_URL}/${id}/review?department=${department}&status=${status}`;
+        if (comments) url += `&comments=${encodeURIComponent(comments)}`;
+
+        try {
+            const response = await fetch(url, { method: "PUT" });
+            if (response.ok) {
+                alert(`Successfully processed status as: ${status}`);
+                loadRequests();
+            } else {
+                alert("Operation failed.");
+            }
+        } catch (e) {
+            alert("Network connectivity issue.");
+        }
+    }
+
+    // Auto load on start
+    window.onload = loadRequests;
+</script>
+</body>
+</html>
